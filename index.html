@@ -3,7 +3,6 @@
 <head>
     <meta charset="UTF-8">
     <title>Differentiation Explorer - Robust Version</title>
-    <!-- We use a different, very stable CDN for Plotly -->
     <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.8.0/math.js"></script>
     
@@ -11,9 +10,28 @@
         body { font-family: sans-serif; margin: 0; background: #f0f2f5; display: flex; flex-direction: column; height: 100vh; }
         .container { background: white; padding: 20px; border-radius: 12px; width: 95%; max-width: 1100px; margin: 10px auto; flex: 1; display: flex; flex-direction: column; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
         .controls { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr; gap: 15px; background: #f8fafc; padding: 15px; border-radius: 8px; border: 1px solid #e2e8f0; margin-bottom: 10px; }
-        .group { display: flex; flex-direction: column; gap: 5px; }
-        label { font-weight: bold; font-size: 0.7rem; color: #64748b; text-transform: uppercase; }
+        .group { display: flex; flex-direction: column; gap: 5px; justify-content: center; }
+        
+        /* Removed "text-transform: uppercase" to let f(x), x, and Δx display in lowercase */
+        label { font-weight: bold; font-size: 0.85rem; color: #64748b; }
+        
         input[type="text"] { padding: 8px; border: 2px solid #3b82f6; border-radius: 6px; font-size: 1rem; }
+        
+        /* New styling for the embedded number inputs */
+        .inline-input { 
+            width: 70px; 
+            padding: 3px 6px; 
+            border: 1px solid #cbd5e1; 
+            border-radius: 6px; 
+            font-size: 0.9rem; 
+            font-family: inherit; 
+            color: #1e293b;
+            font-weight: 600;
+            background: white;
+            transition: all 0.2s ease;
+        }
+        .inline-input:focus { outline: none; border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2); }
+
         .plot-box { flex: 1; position: relative; border: 1px solid #e2e8f0; border-radius: 8px; background: white !important; }
         #plot-area { width: 100%; height: 100%; min-height: 400px; }
         #math-label { position: absolute; background: white; border: 1px solid #ccc; padding: 5px 10px; border-radius: 4px; pointer-events: none; z-index: 100; font-style: italic; }
@@ -31,12 +49,16 @@
             <input type="text" id="equation" value="x^2">
         </div>
         <div class="group">
-            <label>Point A (x) = <span id="x-disp">6.0</span></label>
+            <label style="display: flex; align-items: center;">
+                Point A (x) = &nbsp;<input type="number" id="x-num" class="inline-input" step="0.1" value="6.0">
+            </label>
             <input type="range" id="x-slider" min="-50" max="50" step="0.1" value="6">
         </div>
         <div class="group">
-            <label>Distance Δx = <span id="h-disp">7.701</span></label>
-            <input type="range" id="h-slider" min="0.001" max="15" step="0.01" value="7.7">
+            <label style="display: flex; align-items: center;">
+                Distance Δx = &nbsp;<input type="number" id="h-num" class="inline-input" step="0.001" value="7.701">
+            </label>
+            <input type="range" id="h-slider" min="0.001" max="15" step="0.001" value="7.701">
         </div>
         <div class="group">
             <label>Options</label>
@@ -44,7 +66,9 @@
                 <button class="btn-blue" onclick="render('focus')">Focus</button>
                 <button class="btn-gray" onclick="render('reset')">Reset</button>
             </div>
-            <label style="text-transform:none; margin-top:5px;"><input type="checkbox" id="show-tri" checked> Show Rise/Run</label>
+            <label style="font-weight: normal; margin-top: 5px; display: flex; align-items: center; gap: 5px; cursor: pointer;">
+                <input type="checkbox" id="show-tri" checked> Show Rise/Run
+            </label>
         </div>
     </div>
 
@@ -65,12 +89,16 @@
 
     function render(mode = "keep") {
         const eqStr = document.getElementById('equation').value;
-        const xA = parseFloat(document.getElementById('x-slider').value);
-        const h = parseFloat(document.getElementById('h-slider').value);
+        
+        // Grab numbers securely from the typed input directly
+        let xA = parseFloat(document.getElementById('x-num').value);
+        let h = parseFloat(document.getElementById('h-num').value);
+        
+        // Failsafes incase a user deletes the number in the input box completely
+        if (isNaN(xA)) xA = 0;
+        if (isNaN(h) || h === 0) h = 0.001; 
+        
         const xB = xA + h;
-
-        document.getElementById('x-disp').innerText = xA.toFixed(1);
-        document.getElementById('h-disp').innerText = h.toFixed(3);
 
         try {
             const f = math.compile(eqStr);
@@ -133,8 +161,33 @@
         } catch (e) { console.log("Equation error"); }
     }
 
-    ['equation', 'x-slider', 'h-slider'].forEach(id => document.getElementById(id).oninput = () => render());
-    document.getElementById('show-tri').onchange = () => render();
+    // Connect standard UI elements
+    document.getElementById('equation').addEventListener('input', () => render());
+    document.getElementById('show-tri').addEventListener('change', () => render());
+    
+    // --- Slider & Text Input Sync logic ---
+    const xSlider = document.getElementById('x-slider');
+    const xNum = document.getElementById('x-num');
+    const hSlider = document.getElementById('h-slider');
+    const hNum = document.getElementById('h-num');
+
+    // Sync Point A inputs
+    function syncX(e) {
+        if (e.target === xSlider) xNum.value = xSlider.value;
+        else xSlider.value = xNum.value;
+        render();
+    }
+    // Sync Distance dx inputs
+    function syncH(e) {
+        if (e.target === hSlider) hNum.value = hSlider.value;
+        else hSlider.value = hNum.value;
+        render();
+    }
+
+    xSlider.addEventListener('input', syncX);
+    xNum.addEventListener('input', syncX);
+    hSlider.addEventListener('input', syncH);
+    hNum.addEventListener('input', syncH);
     
     // Fix for local loading
     window.onload = () => setTimeout(() => render("focus"), 500);
